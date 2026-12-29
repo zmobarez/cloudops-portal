@@ -1,0 +1,27 @@
+
+# Run the pipeline whenever code is pushed to main
+trigger:
+  - main
+
+# Use a Microsoft-hosted Ubuntu machine
+pool:
+  vmImage: 'ubuntu-latest'
+
+steps:
+  # Install Python
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.11'
+      addToPath: true
+
+  # Install project dependencies and check Python syntax
+  - script: |
+      python -m pip install --upgrade pip
+      pip install -r requirements.txt
+      python -m compileall -q app
+    displayName: 'Install Dependencies and Validate Python'
+
+  # Build Docker image
+  - script: |
+      docker build -t cloudops-portal:$(Build.BuildId) .
+    displayName: 'Build Docker Image'
