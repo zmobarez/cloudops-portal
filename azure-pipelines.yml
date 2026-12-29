@@ -1,11 +1,12 @@
 
-# Run the pipeline whenever code is pushed to main
 trigger:
   - main
 
-# Use a Microsoft-hosted Ubuntu machine
 pool:
   vmImage: 'ubuntu-latest'
+
+variables:
+  - group: cloudops-aws-credentials
 
 steps:
   # Install Python
@@ -14,7 +15,7 @@ steps:
       versionSpec: '3.11'
       addToPath: true
 
-  # Install project dependencies and check Python syntax
+  # Install dependencies and validate Python
   - script: |
       python -m pip install --upgrade pip
       pip install -r requirements.txt
@@ -23,5 +24,27 @@ steps:
 
   # Build Docker image
   - script: |
-      docker build -t cloudops-portal:$(Build.BuildId) .
+      docker build -t $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_DEFAULT_REGION).amazonaws.com/$(ECR_REPOSITORY):$(Build.BuildId) .
     displayName: 'Build Docker Image'
+
+  # Authenticate with AWS ECR
+  - script: |
+      aws --version
+      aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+    displayName: 'Login to AWS ECR'
+    env:
+      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+      AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+      AWS_ACCOUNT_ID: $(AWS_ACCOUNT_ID)
+
+  # Push Docker image to ECR
+  - script: |
+      docker push "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/$ECR_REPOSITORY:$(Build.BuildId)"
+    displayName: 'Push Docker Image to ECR'
+    env:
+      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+      AWS_DEFAULT_REGION: $(AWS_DEFAULT_REGION)
+      AWS_ACCOUNT_ID: $(AWS_ACCOUNT_ID)
+      ECR_REPOSITORY: $(ECR_REPOSITORY)
